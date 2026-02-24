@@ -33,9 +33,6 @@ clean:
 deploy-copy:
 	rsync -ahivr --progress -e "ssh -p $(PORT)" --exclude-from=.rsyncignore --delete ./ $(USER)@$(HOST):$(REMOTE_PATH)
 
-deploy-local-env:
-	cp ./mlcore/env.yml.production ./mlcore/env.yml
-
 compose-build:
 	docker compose build
 
@@ -43,7 +40,7 @@ compose-up:
 	docker compose down || true
 	docker compose up -d
 
-deploy-local: deploy-local-env
+deploy-local: 
 	$(MAKE) compose-build
 	$(MAKE) compose-up
 	echo "Deployed locally"

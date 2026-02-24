@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 
 
 PR_URL_RE = re.compile(
-    r"^https?://github\\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+)/pull/(?P<number>\\d+)(?:/.*)?$"
+    r"https?://github\.com/(?P<owner>[A-Za-z0-9_.-]+)/(?P<repo>[A-Za-z0-9_.-]+)/pull/(?P<number>\d+)(?:/[^\s>]*)?"
 )
 
 
@@ -25,7 +26,12 @@ class GitHubApprovalError(RuntimeError):
 
 
 def parse_pr_url(url: str) -> PullRequestRef:
-    match = PR_URL_RE.match(url.strip())
+    cleaned = url.strip()
+    if cleaned.startswith("<") and cleaned.endswith(">"):
+        cleaned = cleaned[1:-1]
+    if "|" in cleaned:
+        cleaned = cleaned.split("|", 1)[0]
+    match = PR_URL_RE.search(cleaned)
     if not match:
         raise GitHubApprovalError("Expected a GitHub PR URL like https://github.com/OWNER/REPO/pull/123")
     return PullRequestRef(
@@ -62,7 +68,7 @@ def build_app() -> App:
     app = App(token=slack_bot_token, signing_secret=slack_signing_secret)
 
     @app.command("/approve-pr")
-    def approve_pr_command(ack, respond, command):
+    def approve_pr_command(ack, respond, command, logger):
         ack()
         github_token = os.getenv("GITHUB_TOKEN")
         if not github_token:
@@ -70,6 +76,7 @@ def build_app() -> App:
             return
 
         text = (command.get("text") or "").strip()
+        logger.info("approve_pr_command text=%r raw_command=%s", text, command)
         if not text:
             respond("Provide a GitHub PR URL. Example: /approve-pr https://github.com/OWNER/REPO/pull/123")
             return
@@ -92,6 +99,7 @@ def build_app() -> App:
 
 def main() -> None:
     load_dotenv()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
     app = build_app()
     app_token = os.getenv("SLACK_APP_TOKEN")
