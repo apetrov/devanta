@@ -1,0 +1,13 @@
+[project]
+name = "slack-pr-approver"
+version = "0.1.0"
+description = "Slack bot that approves GitHub pull requests"
+requires-python = ">=3.14"
+dependencies = [
+  "slack-bolt>=1.18.0",
+  "requests>=2.31.0",
+  "python-dotenv>=1.0.0",
+]
+
+[project.scripts]
+slack-pr-approver = "app:main"
